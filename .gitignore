@@ -1,0 +1,13 @@
+venv/
+__pycache__/
+*.pyc
+.env
+credentials/
+credentials.json
+service_account.json
+*.log
+.idea/
+.vscode/
+create_agent.py
+check_ngrok.py
+test_retell.py
