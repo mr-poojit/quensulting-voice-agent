@@ -103,7 +103,7 @@
 
     "collect_email": {
       "type": "conversation",
-      "prompt": "Say: 'And may I have your email address? We will send you a confirmation with all the details.' If the caller says they don't have one or prefer not to share, that is okay — store 'N/A'. Store the email in {{caller_email}}.",
+      "prompt": "Say: 'And may I have your email address? We will send you a confirmation with all the details.' Wait for the caller's response. If the caller provides their email address, store it in {{caller_email}}. If they say they don't have one, prefer not to share, or decline, store 'N/A' in {{caller_email}}. Do NOT skip asking this question.",
       "extract_variables": [
         {
           "name": "caller_email",
@@ -113,8 +113,8 @@
       ],
       "edges": [
         {
-          "description": "Email collected or skipped",
-          "condition": "Caller provides email or declines",
+          "description": "Email provided or explicitly declined/skipped",
+          "condition": "Caller has answered the email prompt by either providing their email address or explicitly declining/skipping it",
           "destination_node": "select_service"
         }
       ]
@@ -241,6 +241,13 @@
     "confirm_booking": {
       "type": "conversation",
       "prompt": "Summarize the booking details and ask for confirmation. Say: 'Let me confirm your appointment details. Name: {{caller_name}}. Service: {{service}}. Date: {{preferred_date}}. Time: {{preferred_time}}. Phone: {{caller_phone}}. Email: {{caller_email}}. Does everything look correct?' Wait for confirmation.",
+      "extract_variables": [
+        {
+          "name": "caller_email",
+          "type": "string",
+          "description": "The email address of the caller, if provided or corrected during confirmation"
+        }
+      ],
       "edges": [
         {
           "description": "Caller confirms the booking",

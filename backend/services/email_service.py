@@ -75,16 +75,41 @@ class EmailService:
         """Send an appointment confirmation email to the caller."""
         settings = get_settings()
 
-        if not booking.caller.email:
-            logger.warning(f"No email provided for {booking.caller.name}, skipping email.")
-            return {"success": False, "message": "No email address provided"}
+        email = booking.caller.email
+        if not email or email.strip().upper() in ("N/A", "NA", "NONE", "NULL") or "@" not in email:
+            logger.warning(f"No valid email provided for {booking.caller.name} ('{email}'), skipping email.")
+            return {"success": False, "message": f"Invalid or missing email address: {email}"}
 
         try:
             msg = MIMEMultipart("alternative")
             msg["Subject"] = f"Appointment Confirmed — {settings.clinic_name}"
             msg["From"] = f"{settings.clinic_name} <{settings.smtp_email}>"
-            msg["To"] = booking.caller.email
+            msg["To"] = email
 
+            # 1. Build and attach the plain-text fallback (crucial for spam filters)
+            text_body = (
+                f"Appointment Confirmed\n\n"
+                f"Dear {booking.caller.name},\n\n"
+                f"Your appointment at {settings.clinic_name} has been successfully booked.\n\n"
+                f"Appointment Details:\n"
+                f"----------------------------------------\n"
+                f"Service: {booking.service}\n"
+                f"Date: {booking.preferred_date}\n"
+                f"Time: {booking.preferred_time}\n"
+                f"Location: {settings.clinic_address}\n"
+                f"----------------------------------------\n\n"
+                f"Important Guidelines:\n"
+                f"- Please arrive 10 minutes prior to your scheduled time.\n"
+                f"- Please bring any previous dental reports/X-rays if available.\n"
+                f"- If you need to reschedule or cancel, contact us at {settings.clinic_phone}.\n\n"
+                f"Thank you for choosing us,\n"
+                f"{settings.clinic_name}\n"
+                f"Phone: {settings.clinic_phone}\n"
+                f"Address: {settings.clinic_address}\n"
+            )
+            msg.attach(MIMEText(text_body, "plain"))
+
+            # 2. Build and attach the HTML version
             html_body = self._build_confirmation_html(booking)
             msg.attach(MIMEText(html_body, "html"))
 
@@ -93,8 +118,8 @@ class EmailService:
                 server.login(settings.smtp_email, settings.smtp_password)
                 server.send_message(msg)
 
-            logger.info(f"Confirmation email sent to {booking.caller.email}")
-            return {"success": True, "message": f"Email sent to {booking.caller.email}"}
+            logger.info(f"Confirmation email sent to {email}")
+            return {"success": True, "message": f"Email sent to {email}"}
 
         except Exception as e:
             logger.error(f"Failed to send email: {e}")

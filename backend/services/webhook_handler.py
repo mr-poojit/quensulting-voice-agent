@@ -11,6 +11,47 @@ logger = logging.getLogger(__name__)
 class WebhookHandler:
     """Processes incoming RetellAI webhook events and triggers automations."""
 
+    def __init__(self):
+        self.processed_bookings = set()
+
+    def _validate_booking_date(self, preferred_date_str: str) -> dict:
+        """
+        Validate the preferred date against clinic rules:
+        1. Must be a valid date in YYYY-MM-DD format.
+        2. Must not be in the past.
+        3. Must not be more than 30 days in advance.
+        
+        Returns a dict with 'valid' (bool) and 'message' (str).
+        """
+        from datetime import datetime, timezone, timedelta
+        
+        try:
+            booking_date = datetime.strptime(preferred_date_str, "%Y-%m-%d").date()
+        except ValueError:
+            return {
+                "valid": False,
+                "message": f"Invalid date format '{preferred_date_str}'. Please use YYYY-MM-DD format."
+            }
+            
+        # Get current date in IST (UTC+5:30)
+        ist_tz = timezone(timedelta(hours=5, minutes=30))
+        today = datetime.now(ist_tz).date()
+        
+        if booking_date < today:
+            return {
+                "valid": False,
+                "message": f"The requested date ({preferred_date_str}) is in the past. Today's date is {today.strftime('%Y-%m-%d')}. Please select a current or future date."
+            }
+            
+        max_date = today + timedelta(days=30)
+        if booking_date > max_date:
+            return {
+                "valid": False,
+                "message": f"The requested date ({preferred_date_str}) is too far in advance. Today's date is {today.strftime('%Y-%m-%d')}. We can only schedule appointments up to 30 days in advance (until {max_date.strftime('%Y-%m-%d')}). Please select an earlier date."
+            }
+            
+        return {"valid": True, "message": "Date is valid"}
+
     def process_retell_event(self, payload: RetellWebhookPayload) -> dict:
         """Route RetellAI events to the appropriate handler."""
         event = payload.event
@@ -69,11 +110,31 @@ class WebhookHandler:
                 notes=data.get("notes"),
             )
 
-            # 1. Save to Google Sheets
+            # 1. Validate date
+            validation = self._validate_booking_date(booking.preferred_date)
+            if not validation["valid"]:
+                logger.warning(f"Booking validation failed for ended call: {validation['message']}")
+                return {
+                    "success": False,
+                    "message": f"Validation failed: {validation['message']}"
+                }
+
+            # 2. Check for duplicate booking
+            booking_key = (booking.caller.phone, booking.preferred_date, booking.preferred_time)
+            if booking_key in self.processed_bookings:
+                logger.info(f"Booking {booking_key} already processed. Skipping to avoid duplication.")
+                return {
+                    "success": True,
+                    "message": "Booking already processed (skipped duplicate)",
+                }
+            
+            self.processed_bookings.add(booking_key)
+
+            # 3. Save to Google Sheets
             sheets_result = sheets_service.save_appointment(booking)
             logger.info(f"Sheets result: {sheets_result}")
 
-            # 2. Send confirmation email
+            # 4. Send confirmation email
             email_result = email_service.send_confirmation(booking)
             logger.info(f"Email result: {email_result}")
 
@@ -90,6 +151,26 @@ class WebhookHandler:
 
     def process_direct_booking(self, booking: AppointmentBooking) -> dict:
         """Direct booking endpoint — for testing or manual bookings."""
+        # 1. Validate date
+        validation = self._validate_booking_date(booking.preferred_date)
+        if not validation["valid"]:
+            logger.warning(f"Booking validation failed: {validation['message']}")
+            return {
+                "success": False,
+                "message": validation["message"]
+            }
+
+        # 2. Check for duplicate booking
+        booking_key = (booking.caller.phone, booking.preferred_date, booking.preferred_time)
+        if booking_key in self.processed_bookings:
+            logger.info(f"Booking {booking_key} already processed. Skipping to avoid duplication.")
+            return {
+                "success": True,
+                "message": "Booking already processed (skipped duplicate)",
+            }
+        
+        self.processed_bookings.add(booking_key)
+
         sheets_result = sheets_service.save_appointment(booking)
         email_result = email_service.send_confirmation(booking)
         return {
