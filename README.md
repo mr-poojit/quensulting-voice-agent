@@ -8,6 +8,25 @@ An AI-powered receptionist voice agent for **QuensultingAI Dental Clinic** built
 
 ---
 
+## 🎥 Walkthrough & Demo
+
+### 📹 Loom Video Walkthrough
+Click the link below to watch the video demonstration showcasing the conversational design, state machine, custom tool calling, backend validation, and static ngrok domain setup:
+
+👉 **[Watch the Loom Video Walkthrough](https://www.loom.com/share/9c185af28f084cdbb55cd694623934f5)**
+
+### 📊 Successful Integrations Showcase
+
+#### 1. Google Sheets Live Update
+The agent logs all successfully booked appointments with the validated caller name, phone number, compulsory email, chosen service, date, time, and status:
+![Google Sheets Appointment Logs](assets/google_sheets_screenshot.png)
+
+#### 2. HTML Email Confirmation in the Inbox
+Immediately after a booking, the backend triggers and delivers a rich HTML email confirmation (complete with our anti-spam plain-text fallback):
+![HTML Email Confirmation Inbox](assets/email_confirmation_screenshot.png)
+
+---
+
 ## 📁 Project Structure
 
 ```
