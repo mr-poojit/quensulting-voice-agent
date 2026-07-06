@@ -103,18 +103,18 @@
 
     "collect_email": {
       "type": "conversation",
-      "prompt": "Say: 'And may I have your email address? We will send you a confirmation with all the details.' Wait for the caller's response. If the caller provides their email address, store it in {{caller_email}}. If they say they don't have one, prefer not to share, or decline, store 'N/A' in {{caller_email}}. Do NOT skip asking this question.",
+      "prompt": "Say: 'And may I have your email address? We will send you a confirmation with all the details.' Wait for the caller's response. If the caller provides their email address, store it in {{caller_email}}. If they say they don't have one, prefer not to share, or decline, politely explain that a valid email address is mandatory to complete the booking, and ask them to share one. Do NOT skip this question, do NOT store 'N/A', and do NOT transition until a valid email is provided.",
       "extract_variables": [
         {
           "name": "caller_email",
           "type": "string",
-          "description": "The email address of the caller, or N/A if not provided"
+          "description": "The email address of the caller. Must be a valid email address containing an @ symbol."
         }
       ],
       "edges": [
         {
-          "description": "Email provided or explicitly declined/skipped",
-          "condition": "Caller has answered the email prompt by either providing their email address or explicitly declining/skipping it",
+          "description": "Email provided",
+          "condition": "Caller has provided a valid email address containing an @ symbol",
           "destination_node": "select_service"
         }
       ]

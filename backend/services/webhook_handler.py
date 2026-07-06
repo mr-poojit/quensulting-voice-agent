@@ -52,6 +52,17 @@ class WebhookHandler:
             
         return {"valid": True, "message": "Date is valid"}
 
+    def _validate_email(self, email: str) -> dict:
+        """
+        Validate that the email is present, is not a placeholder, and contains an '@'.
+        """
+        if not email or email.strip().upper() in ("N/A", "NA", "NONE", "NULL") or "@" not in email:
+            return {
+                "valid": False,
+                "message": "A valid email address is required to complete this booking. Please share your email address."
+            }
+        return {"valid": True, "message": "Email is valid"}
+
     def process_retell_event(self, payload: RetellWebhookPayload) -> dict:
         """Route RetellAI events to the appropriate handler."""
         event = payload.event
@@ -119,6 +130,15 @@ class WebhookHandler:
                     "message": f"Validation failed: {validation['message']}"
                 }
 
+            # 1b. Validate email
+            email_val = self._validate_email(booking.caller.email)
+            if not email_val["valid"]:
+                logger.warning(f"Booking email validation failed for ended call: {email_val['message']}")
+                return {
+                    "success": False,
+                    "message": f"Validation failed: {email_val['message']}"
+                }
+
             # 2. Check for duplicate booking
             booking_key = (booking.caller.phone, booking.preferred_date, booking.preferred_time)
             if booking_key in self.processed_bookings:
@@ -158,6 +178,15 @@ class WebhookHandler:
             return {
                 "success": False,
                 "message": validation["message"]
+            }
+
+        # 1b. Validate email
+        email_val = self._validate_email(booking.caller.email)
+        if not email_val["valid"]:
+            logger.warning(f"Booking email validation failed: {email_val['message']}")
+            return {
+                "success": False,
+                "message": email_val["message"]
             }
 
         # 2. Check for duplicate booking
